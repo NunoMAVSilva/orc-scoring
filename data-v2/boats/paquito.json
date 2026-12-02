@@ -1,5 +1,17 @@
 {
   "aka": [],
+  "certs": [
+    {
+      "CDL": 7.306,
+      "GPH": 663.2,
+      "ToT_CL": 0.9331,
+      "ToT_WL": 0.8306,
+      "from": "2026-04-29",
+      "kind": "orc",
+      "ref": "03530004NK6",
+      "src": "PAQUITO POR 25216 POR 2026 Club (PLATU 25 OD)"
+    }
+  ],
   "classRef": "platu25",
   "clubId": "gcnfaro",
   "div": "SB",

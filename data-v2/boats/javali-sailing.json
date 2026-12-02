@@ -2,6 +2,18 @@
   "aka": [
     "MISS JOANA"
   ],
+  "certs": [
+    {
+      "CDL": 7.306,
+      "GPH": 663.2,
+      "ToT_CL": 0.9331,
+      "ToT_WL": 0.8306,
+      "from": "2026-07-15",
+      "kind": "orc",
+      "ref": "03530004V8D",
+      "src": "JAVALI SAILING POR 25446 POR 2026 Club (PLATU 25 OD)"
+    }
+  ],
   "classRef": "platu25",
   "clubId": "gcnfaro",
   "div": "SB",
