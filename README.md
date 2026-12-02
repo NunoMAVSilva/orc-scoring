@@ -27,6 +27,12 @@ Estrutura: **Campeonato → Prova (evento, com inscritos) → Regatas**. Um camp
 - **Divisões** de um campeonato usam os certificados em vigor na data de fim do campeonato.
 - **Provas publicadas ficam fechadas:** "🔒 Fechar prova" (página da prova) congela os certificados usados por cada barco e bloqueia regatas, chegadas, fotos, inscrições e skippers. Os certificados antigos continuam registados nos barcos. "Reabrir prova" pede dupla confirmação e só deve ser usado para corrigir um erro.
 
+## Atualizar a base de certificados ORC (pesquisa na app)
+
+1. Descarregar, para uma pasta, `https://data.orc.org/public/WPub.dll?action=DownRMS&CountryId=<PAÍS>&ext=json` como `bulk-<PAÍS>.json` (um ficheiro por país; o ambiente "orc-scoring" tem acesso a data.orc.org).
+2. `node scripts/build-orc-catalog.mjs <pasta>` → reescreve `docs/data/orc_catalog.json` (só certificados ORC Club e International).
+3. Publicar a app com o ficheiro `data/orc_catalog.json`.
+
 ## Alterar a app
 
 Editar `app/`, testar, atualizar o número `?v=` dos ficheiros em `app/index.html` (evita cache), publicar no artifact e copiar para `docs/` (`cp app/*.js app/*.css app/index.html docs/`).
