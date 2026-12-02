@@ -188,8 +188,8 @@ async function loadStatic(timer) {
     S.exportedAt = data.exportedAt || null; S.ready = true; clearTimeout(timer); pickCtx(); render();
   } catch (e) { clearTimeout(timer); $('#view').innerHTML = `<div class="warn">Não foi possível carregar os resultados (${esc(e.message)}).</div>`; }
 }
-function downloadFile(filename, data) {
-  const url = URL.createObjectURL(new Blob([data], { type: 'text/html' }));
+function downloadFile(filename, data, type) {
+  const url = URL.createObjectURL(new Blob([data], { type: type || 'text/html' }));
   const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -507,7 +507,7 @@ function viewFleetEntries(head) {
   const evTabs = evs.length > 1 ? `<div class="tabs">${evs.map(([k, e]) => `<button data-a="fleetEv" data-k="${esc(k)}" class="${S.fleetEv === k ? 'on' : ''}">${esc(e.name)} (${(e.entries || []).length})</button>`).join('')}<button data-a="fleetEv" data-k="all" class="${S.fleetEv === 'all' ? 'on' : ''}">Todas (${champEntries(cid).length})</button></div>` : '';
   const noCert = STATIC ? 0 : missing.length;
   return `<section><h1>${STATIC ? 'Inscritos' : 'Frota'}</h1><div class="muted">${esc(c.name)}${ev && !single ? ' · ' + esc(ev.name) : ''} · ${ids.length} inscritos${noCert ? ` · <span style="color:var(--flag-r)">${noCert} sem certificado</span>` : ''}</div></section>
-    ${head}${evTabs}${noCert ? `<div class="warn row spread" style="align-items:center"><b>⚠ ${noCert} barco${noCert > 1 ? 's' : ''} sem certificado</b><div class="row">${S.fleetNoCert ? '<button class="btn sm" data-a="noCertFilter">Mostrar todos</button>' : '<button class="btn sm" data-a="noCertFilter">Ver só esses</button>'}${S.canEdit ? `<button class="btn sm pri" data-a="certQueue" data-ids="${esc(missing.join(','))}">Resolver um a um</button>` : ''}</div></div>` : ''}${actions}
+    ${head}${evTabs}${ids.length ? `<div class="row"><button class="btn sm" data-a="entryList" ${eid ? `data-e="${esc(eid)}"` : `data-c="${esc(cid)}"`}>📋 Exportar Entry List${ev && !single ? ' · ' + esc(ev.name) : ''}</button></div>` : ''}${noCert ? `<div class="warn row spread" style="align-items:center"><b>⚠ ${noCert} barco${noCert > 1 ? 's' : ''} sem certificado</b><div class="row">${S.fleetNoCert ? '<button class="btn sm" data-a="noCertFilter">Mostrar todos</button>' : '<button class="btn sm" data-a="noCertFilter">Ver só esses</button>'}${S.canEdit ? `<button class="btn sm pri" data-a="certQueue" data-ids="${esc(missing.join(','))}">Resolver um a um</button>` : ''}</div></div>` : ''}${actions}
     <input id="fleetQ" value="${esc(S.fleetQ || '')}" placeholder="Procurar inscrito" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface)">
     ${shown.length ? `<div class="scroll"><table><thead><tr><th>Barco · skipper · clube</th><th>Cert.</th>${S.canEdit ? '<th></th>' : ''}</tr></thead><tbody>${shown.map(id => entryRow(id, eid, rules, racedIds, day)).join('')}</tbody></table></div>`
       : `<div class="empty">${ids.length ? 'Nenhum inscrito corresponde à pesquisa.' : !single && !eid ? 'Ainda sem inscritos.' : 'Ainda sem inscritos. Importe a lista, escolha da base de dados ou crie um barco novo.'}</div>`}`;
@@ -874,6 +874,76 @@ ${logoCss}</style></head><body>
 ${bar}${body || '<p>Sem resultados nas classificações escolhidas.</p>'}<p id="xmsg" class="muted">Sem barcos desta subclasse nesta classificação.</p>
 <footer class="small muted">Publicado a ${when}</footer><script>${js}</script></body></html>`;
 }
+/* ---------- Entry List (lista de inscritos) ---------- */
+// para publicação: certificados copiados, derivados, manuais e de teste aparecem como "Atribuído"
+const certLabel = c => !c ? '—' : (c.kind || 'orc') === 'orc' ? 'ORC' : c.kind === 'classe' ? 'Classe' : 'Atribuído';
+const subLabel = d => d === 'OPEN' ? 'ORC Open' : d === 'SB' ? 'Sportboats' : d === '?' ? '—' : 'ORC ' + d;
+function entryScope(kind, id) {
+  if (kind === 'event') {
+    const ev = S.events[id], champ = S.champs[ev.champ];
+    return { kind, id, title: ev.name, sub: champ && champ.name !== ev.name ? champ.name : '', dates: evDates(ev), clubId: ev.clubId || (champ || {}).clubId, rules: rulesOfEvent(ev), ids: (ev.entries || []).filter(b => S.boats[b]), races: eventRaces(id), day: ev.dateFrom || today(), frozen: ev.frozen || null, eid: id };
+  }
+  const c = S.champs[id];
+  return { kind: 'champ', id, title: c.name, sub: '', dates: c.dateFrom ? evDates(c) : '', clubId: c.clubId, rules: c, ids: champEntries(id).filter(b => S.boats[b]), races: champRaces(id), day: defDay(id), frozen: null, eid: null };
+}
+function entrySystems(sc) { const used = new Set(sc.races.map(r => r.system)); return Object.keys(E.SYSTEMS).filter(k => used.has(k)); }
+function entryRows(sc, k, opts) {
+  const f = groupFilter(k, sc.rules), sys = opts.hcp ? entrySystems(sc) : [];
+  const rows = sc.ids.filter(id => !f || f(S.boats[id], id)).map(id => {
+    const b = S.boats[id], fz = sc.frozen && sc.frozen[id], src = fz ? { certs: fz } : b;
+    const cert = E.certAt(src, sc.day, dbState());
+    return { id, sail: b.sail || '', name: boatCase(b.name), type: modelCase(b.type), skipper: skipperName(skipperIn(id, sc.eid)), club: clubShort(b.clubId), sub: subLabel(divOf(b, sc.rules)), cert: certLabel(cert),
+      hcp: sys.map(s => { const r = E.ratingAt(src, sc.day, s, dbState()); return r ? (s.startsWith('ToT') ? fmt4(r.value) : fmt1(r.value)) : '—'; }) };
+  });
+  const by = opts.sort === 'sail' ? (x, y) => x.sail.localeCompare(y.sail, 'pt', { numeric: true }) || x.name.localeCompare(y.name) : opts.sort === 'sub' ? (x, y) => x.sub.localeCompare(y.sub) || x.name.localeCompare(y.name) : (x, y) => x.name.localeCompare(y.name, 'pt');
+  return { sys, rows: rows.sort(by) };
+}
+const ENTRY_COLS = sys => ['#', 'N.º vela', 'Barco', 'Modelo', 'Skipper', 'Clube', 'Subclasse', 'Certificado'].concat(sys.map(s => s.replace('_', ' ').replace('CL', 'Costeiro').replace('WL', 'Barl./Sotav.')));
+const entryLine = (r, i) => [i + 1, r.sail, r.name, r.type, r.skipper, r.club, r.sub, r.cert].concat(r.hcp);
+function openEntryList(kind, id) {
+  const sc = entryScope(kind, id), gs = groupsOf(sc.rules), sys = entrySystems(sc);
+  S.entExp = { kind, id };
+  dialog('Entry List · ' + sc.title, `<div class="small muted">${sc.ids.length} inscritos. Certificados copiados, derivados ou manuais aparecem como <b>Atribuído</b>.</div>
+    <div class="row spread small"><b>Listas a incluir</b><span><a href="#" data-a="elAll" data-v="1">todas</a> · <a href="#" data-a="elAll" data-v="0">só a geral</a></span></div>
+    <div class="list">${gs.map(g => `<label class="item" style="cursor:pointer"><input type="checkbox" class="elG" value="${esc(g.k)}" ${g.k === 'GERAL' ? 'checked' : ''}><div class="grow"><div class="title">${g.k === 'GERAL' ? 'Lista geral' : esc(g.t)}</div></div></label>`).join('')}</div>
+    <label class="row small" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="elHcp" ${sys.length ? 'checked' : 'disabled'}> <span>Mostrar handicap ${sys.length ? '(' + sys.map(s => esc(E.SYSTEMS[s])).join(', ') + ')' : '— ainda não há regatas com sistema de abono escolhido'}</span></label>
+    ${sel('elSort', 'Ordenar por', 'sub', [['sub', 'Subclasse e nome'], ['name', 'Nome do barco'], ['sail', 'N.º de vela']])}
+    <div class="row"><button class="btn" data-a="elTxt">Copiar texto</button>${DOWN || STATIC ? '<button class="btn" data-a="elXlsx">Excel</button><button class="btn pri" data-a="elHtml">HTML / PDF</button>' : ''}</div>`);
+}
+function entryChoice() {
+  const sc = entryScope(S.entExp.kind, S.entExp.id), ks = [...document.querySelectorAll('.elG:checked')].map(x => x.value);
+  const opts = { hcp: !!($('#elHcp') && $('#elHcp').checked), sort: v('elSort') || 'sub' };
+  return { sc, opts, lists: groupsOf(sc.rules).filter(g => ks.includes(g.k)).map(g => Object.assign({ t: g.k === 'GERAL' ? 'Lista geral' : g.t }, entryRows(sc, g.k, opts))).filter(l => l.rows.length) };
+}
+function entryText() {
+  const { sc, lists } = entryChoice();
+  return lists.map(l => `${sc.title} — Entry List — ${l.t}\n` + l.rows.map((r, i) => entryLine(r, i).filter((x, j) => j !== 0).join(' · ').replace(/^/, (i + 1) + '. ')).join('\n')).join('\n\n');
+}
+function entryHTML() {
+  const { sc, lists } = entryChoice(), now = new Date(), club = (S.clubs[sc.clubId] || {}).name || '';
+  const css = Array.from(document.styleSheets).map(x => { try { return Array.from(x.cssRules).map(r => r.cssText).join('\n'); } catch (_) { return ''; } }).join('\n');
+  const when = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} às ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const tables = lists.map(l => `<h2>${esc(l.t)} <span class="small muted">(${l.rows.length})</span></h2><div class="scroll"><table><thead><tr>${ENTRY_COLS(l.sys).map((c, j) => `<th${j === 0 || j > 7 ? ' class="n"' : ''}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${l.rows.map((r, i) => `<tr>${entryLine(r, i).map((x, j) => `<td${j === 0 || j > 7 ? ' class="n"' : j === 2 ? ' class="boat"' : ''}>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
+  return `<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(sc.title)} · Entry List</title><style>${css} body{padding:16px} h2{margin-top:20px} td.n,td.boat,td:nth-child(2){white-space:nowrap} td.boat{font-weight:700} th,td{padding:6px 7px} footer{margin-top:24px;padding-top:10px;border-top:1px solid var(--line)} @page{size:A4 landscape;margin:12mm} @media print{.scroll{overflow:visible} body{padding:0} table{font-size:10.5px}}</style></head><body>
+<div><h1>${esc(sc.title)}</h1>${sc.sub ? `<div class="muted">${esc(sc.sub)}</div>` : ''}${club ? `<div class="muted">${esc(club)}</div>` : ''}<p><b>Entry List</b>${sc.dates ? ' · ' + esc(sc.dates) : ''} · ${sc.ids.length} inscritos</p></div>
+${tables || '<p>Sem inscritos nas listas escolhidas.</p>'}
+<footer class="small muted">Certificado "Atribuído" = rating atribuído pela organização. Publicado a ${when}</footer></body></html>`;
+}
+async function entryXLSX() {
+  if (!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+  const { sc, lists } = entryChoice(), wb = XLSX.utils.book_new(), used = new Set();
+  lists.forEach(l => {
+    let n = l.t.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Lista'; while (used.has(n)) n = n.slice(0, 28) + ' ' + used.size; used.add(n);
+    const ws = XLSX.utils.aoa_to_sheet([[sc.title + ' — Entry List — ' + l.t], []].concat([ENTRY_COLS(l.sys)], l.rows.map(entryLine)));
+    ws['!cols'] = ENTRY_COLS(l.sys).map((c, j) => ({ wch: [4, 11, 20, 22, 22, 11, 12, 11][j] || 12 }));
+    XLSX.utils.book_append_sheet(wb, ws, n);
+  });
+  return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+}
+async function saveFile(name, data, mime) {
+  if (STATIC) { downloadFile(name, data, mime); return true; }
+  try { await DOWN.save({ filename: name, data }); return true; } catch (e) { if (!e || e.code !== 'declined') toast('Não foi possível guardar (' + ((e && (e.code || e.message)) || 'erro') + ').'); return false; }
+}
 async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copiado.'); } catch (_) { dialog('Copiar', `<textarea rows="14" style="width:100%;font-family:monospace;font-size:12px">${esc(text)}</textarea>`); } }
 
 /* ---------- ações ---------- */
@@ -1175,6 +1245,15 @@ async function onClick(e) {
   }
   else if (a === 'siteCopy') copy(v('siteUrl'));
   else if (a === 'siteShare') { try { await navigator.share({ title: 'Resultados · ' + ((S.champs[ctxId()] || {}).name || 'ORC Scoring'), url: v('siteUrl') }); } catch (_) {} }
+  else if (a === 'entryList') openEntryList(t.dataset.e ? 'event' : 'champ', t.dataset.e || t.dataset.c);
+  else if (a === 'elAll') document.querySelectorAll('.elG').forEach(x => { x.checked = t.dataset.v === '1' || x.value === 'GERAL'; });
+  else if (a === 'elTxt' || a === 'elHtml' || a === 'elXlsx') {
+    if (!document.querySelector('.elG:checked')) { toast('Escolha pelo menos uma lista.'); return; }
+    if (a === 'elTxt') { copy(entryText()); return; }
+    const sc = entryScope(S.entExp.kind, S.entExp.id), base = slug(sc.title) + '-entry-list';
+    if (a === 'elHtml') { if (await saveFile(base + '.html', entryHTML(), 'text/html')) closeDlg(); return; }
+    try { const buf = await entryXLSX(); if (await saveFile(base + '.xlsx', new Uint8Array(buf), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) closeDlg(); } catch (e) { toast('Não foi possível criar o Excel (' + (e.message || e) + ').'); }
+  }
   else if (a === 'export') openExport(t.dataset.k || 'champ', id);
   else if (a === 'expAll') document.querySelectorAll('.expG').forEach(x => { x.checked = t.dataset.v === '1'; });
   else if (a === 'expTxt' || a === 'expHtml') {
