@@ -346,7 +346,7 @@ function viewEvent(eid, single) {
   const { st } = eventStandings(eid, S.evGroup);
   const champ = e.champ && S.champs[e.champ];
   const head = single
-    ? `<section><h1>Regatas</h1><div class="muted">${esc(champ ? champ.name : e.name)} · ${evDates(champ && champ.dateFrom ? champ : e)}${e.venue ? ' · ' + esc(e.venue) : ''}</div></section>`
+    ? `<section class="row spread"><div><h1>Regatas</h1><div class="muted">${esc(champ ? champ.name : e.name)} · ${evDates(champ && champ.dateFrom ? champ : e)}${e.venue ? ' · ' + esc(e.venue) : ''}</div></div>${S.canEdit && champ ? `<button class="btn pri" data-a="newEvent" data-c="${esc(e.champ)}" title="Cada prova tem as suas inscrições e as suas regatas">+ Nova prova</button>` : ''}</section>`
     : `<section><div class="small muted"><a href="#regatas">Regatas</a>${champ ? ' · ' + esc(champ.name) : ''}</div>
       <div class="row spread"><h1>${esc(e.name)}</h1>${canEditEv(eid) ? `<button class="btn sm" data-a="editEvent" data-id="${esc(eid)}">Editar prova</button>` : ''}</div>
       <div class="muted">${evDates(e)}${e.venue ? ' · ' + esc(e.venue) : ''}${S.clubs[e.clubId] ? ' · ' + esc(S.clubs[e.clubId].name) : ''}</div></section>`;
@@ -564,9 +564,11 @@ function openChampForm(id) {
     ${rulesFields(c)}
     <div class="row spread">${delBtn('champDel', id, 'Apagar campeonato')}<button class="btn pri" data-a="champSave" data-id="${esc(id || '')}">Gravar</button></div>`);
 }
+// data por omissão de uma prova nova: hoje, se estiver dentro do campeonato; senão o início do campeonato
+function defDay(cid) { const c = S.champs[cid] || {}, d = today(); return !c.dateFrom || (d >= c.dateFrom && d <= (c.dateTo || d)) ? d : c.dateFrom; }
 function openEventForm(id, champId) {
   champId = champId || ctxId();
-  const e = id ? S.events[id] : { name: '', champ: champId || '', clubId: champId && S.champs[champId] ? S.champs[champId].clubId : '', dateFrom: (S.champs[champId] || {}).dateFrom || today(), dateTo: (S.champs[champId] || {}).dateTo || (S.champs[champId] || {}).dateFrom || today(), venue: '', entries: [] };
+  const e = id ? S.events[id] : { name: '', champ: champId || '', clubId: champId && S.champs[champId] ? S.champs[champId].clubId : '', dateFrom: defDay(champId), dateTo: defDay(champId), venue: '', entries: [] };
   const champOpts = Object.entries(S.champs).map(([k, c]) => [k, c.name]);
   dialog(id ? 'Editar prova' : 'Nova prova', `<div class="grid-f">${field('eName', 'Nome da prova', e.name)}${sel('eChamp', 'Campeonato', e.champ || '', champOpts)}
     ${field('eFrom', 'Data de início', e.dateFrom, 'type="date"')}${field('eTo', 'Data de fim', e.dateTo, 'type="date"')}
