@@ -875,8 +875,14 @@ ${bar}${body || '<p>Sem resultados nas classificações escolhidas.</p>'}<p id="
 <footer class="small muted">Publicado a ${when}</footer><script>${js}</script></body></html>`;
 }
 /* ---------- Entry List (lista de inscritos) ---------- */
-// para publicação: certificados copiados, derivados, manuais e de teste aparecem como "Atribuído"
-const certLabel = c => !c ? '—' : (c.kind || 'orc') === 'orc' ? 'ORC' : c.kind === 'classe' ? 'Classe' : 'Atribuído';
+// para publicação só há ORC (certificado oficial do próprio barco) ou Atribuído (copiado, derivado, manual, teste…).
+// Monotipias (rating da classe): ORC se o barco tiver o seu certificado ORC oficial em vigor nessa data, senão Atribuído.
+function certLabel(c, b, day) {
+  if (!c) return '—';
+  if ((c.kind || 'orc') === 'orc') return 'ORC';
+  if (c.kind === 'classe') return (b.certs || []).some(x => (x.kind || 'orc') === 'orc' && (x.from || '0000') <= day) ? 'ORC' : 'Atribuído';
+  return 'Atribuído';
+}
 const subLabel = d => d === 'OPEN' ? 'ORC Open' : d === 'SB' ? 'Sportboats' : d === '?' ? '—' : 'ORC ' + d;
 function entryScope(kind, id) {
   if (kind === 'event') {
@@ -892,7 +898,7 @@ function entryRows(sc, k, opts) {
   const rows = sc.ids.filter(id => !f || f(S.boats[id], id)).map(id => {
     const b = S.boats[id], fz = sc.frozen && sc.frozen[id], src = fz ? { certs: fz } : b;
     const cert = E.certAt(src, sc.day, dbState());
-    return { id, sail: b.sail || '', name: boatCase(b.name), type: modelCase(b.type), skipper: skipperName(skipperIn(id, sc.eid)), club: clubShort(b.clubId), sub: subLabel(divOf(b, sc.rules)), cert: certLabel(cert),
+    return { id, sail: b.sail || '', name: boatCase(b.name), type: modelCase(b.type), skipper: skipperName(skipperIn(id, sc.eid)), club: clubShort(b.clubId), sub: subLabel(divOf(b, sc.rules)), cert: certLabel(cert, b, sc.day),
       hcp: sys.map(s => { const r = E.ratingAt(src, sc.day, s, dbState()); return r ? (s.startsWith('ToT') ? fmt4(r.value) : fmt1(r.value)) : '—'; }) };
   });
   const by = opts.sort === 'sail' ? (x, y) => x.sail.localeCompare(y.sail, 'pt', { numeric: true }) || x.name.localeCompare(y.name) : opts.sort === 'sub' ? (x, y) => x.sub.localeCompare(y.sub) || x.name.localeCompare(y.name) : (x, y) => x.name.localeCompare(y.name, 'pt');
