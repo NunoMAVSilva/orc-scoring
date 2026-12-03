@@ -19,13 +19,24 @@
       "from": "2026-12-03",
       "kind": "copiado",
       "ref": "04330004IQ3",
-      "src": "copiado de CRAZY GIRLS FRA-29526 FRA 2026 Club (HELIUM 765) · atualizado a 03/12/2026 (substitui Chance SUI 2019)"
+      "src": "copiado de CRAZY GIRLS FRA-29526 FRA 2026 Club (HELIUM 765) · atualizado a 03/12/2026 (substitui Chance SUI 2019)",
+      "verified": "2026-12-03"
     }
   ],
   "clubId": "gcnfaro",
-  "div": "C",
+  "div": "SB",
+  "divHist": [
+    {
+      "div": "C",
+      "from": "0000-01-01"
+    },
+    {
+      "div": "SB",
+      "from": "2026-12-03"
+    }
+  ],
   "name": "X-UFO",
-  "note": "Helium 7.65 é sportboat - mantido em C por decisão (rever)",
+  "note": "Helium 7.65 é sportboat (certificado ORC: divisão S). Até 02/12/2026 esteve fixado na divisão C; a partir de 03/12/2026 passa a Sportboats.",
   "sail": "",
   "skipperId": "pedro-rodrigues",
   "type": "Helium 7.65"
