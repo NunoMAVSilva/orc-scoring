@@ -2,22 +2,28 @@
   "aka": [],
   "certs": [
     {
+      "CDL": 6.453,
       "ToD_CL": 710.6,
+      "ToD_WL": 797,
       "ToT_CL": 0.8444,
       "ToT_WL": 0.7528,
       "from": "2025-01-01",
       "kind": "copiado",
-      "src": "Kaunis ITA 2024"
+      "ref": "031900034EF",
+      "src": "copiado de KAUNIS ITA-KAUNI ITA 2024 Club (Dehler 25)",
+      "year": 2024
     },
     {
-      "CDL": 6.578,
-      "ToD_CL": 700,
-      "ToT_CL": 0.8571,
-      "ToT_WL": 0.7572,
+      "CDL": 6.453,
+      "ToD_CL": 709.8,
+      "ToD_WL": 797,
+      "ToT_CL": 0.8453,
+      "ToT_WL": 0.7528,
       "from": "2026-12-03",
       "kind": "copiado",
-      "ref": "03190004C1W",
-      "src": "copiado de KAUNIS ITA-KAUNI ITA 2026 Club (Dehler 25) · atualizado a 03/12/2026 (substitui Kaunis ITA 2024)"
+      "ref": "031900046FC",
+      "src": "copiado de KAUNIS ITA-KAUNI ITA 2025 Club (Dehler 25) · atualizado a 03/12/2026 (o de 2026 resulta de nova medição do KAUNIS e não foi usado)",
+      "year": 2025
     }
   ],
   "clubId": "cimav",
