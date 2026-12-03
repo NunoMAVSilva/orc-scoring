@@ -876,7 +876,7 @@ function openExport(kind, id) {
     <div class="row spread small"><b>Subclasses / classificações</b><span><a href="#" data-a="expAll" data-v="1">todas</a> · <a href="#" data-a="expAll" data-v="0">nenhuma</a></span></div>
     <div class="list">${gs.map(g => `<label class="item" style="cursor:pointer"><input type="checkbox" class="expG" value="${esc(g.k)}" checked><div class="grow"><div class="title">${esc(g.t)}</div></div></label>`).join('')}</div>
     ${kind !== 'race' ? `<label class="row small" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="expRaces" ${kind === 'event' || champEvents(sc.id).length <= 1 ? 'checked' : ''}> <span>Incluir também os resultados de cada regata (${nScored} regata${nScored === 1 ? '' : 's'})</span></label>` : ''}
-    <div class="row"><button class="btn" data-a="expTxt">Copiar texto</button>${DOWN || STATIC ? '<button class="btn pri" data-a="expHtml">Descarregar HTML</button>' : ''}</div>`);
+    <div class="row"><button class="btn" data-a="expTxt">Copiar texto</button>${DOWN || STATIC ? '<button class="btn" data-a="expHtml">HTML</button><button class="btn pri" data-a="expHtml" data-f="pdf">PDF</button>' : ''}</div>`);
 }
 function expChoice() {
   const ks = [...document.querySelectorAll('.expG:checked')].map(x => x.value), sc = expScope(S.exp.kind, S.exp.id);
@@ -970,7 +970,7 @@ function openEntryList(kind, id) {
     <div class="list">${gs.map(g => `<label class="item" style="cursor:pointer"><input type="checkbox" class="elG" value="${esc(g.k)}" ${g.k === 'GERAL' ? 'checked' : ''}><div class="grow"><div class="title">${g.k === 'GERAL' ? 'Lista geral' : esc(g.t)}</div></div></label>`).join('')}</div>
     <label class="row small" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="elHcp" ${sys.length ? 'checked' : 'disabled'}> <span>Mostrar handicap ${sys.length ? '(' + sys.map(s => esc(E.SYSTEMS[s])).join(', ') + ')' : '— ainda não há regatas com sistema de abono escolhido'}</span></label>
     ${sel('elSort', 'Ordenar por', 'sub', [['sub', 'Subclasse e nome'], ['name', 'Nome do barco'], ['sail', 'N.º de vela']])}
-    <div class="row"><button class="btn" data-a="elTxt">Copiar texto</button>${DOWN || STATIC ? '<button class="btn" data-a="elXlsx">Excel</button><button class="btn pri" data-a="elHtml">HTML / PDF</button>' : ''}</div>`);
+    <div class="row"><button class="btn" data-a="elTxt">Copiar texto</button>${DOWN || STATIC ? '<button class="btn" data-a="elXlsx">Excel</button><button class="btn" data-a="elHtml">HTML</button><button class="btn pri" data-a="elHtml" data-f="pdf">PDF</button>' : ''}</div>`);
 }
 function entryChoice() {
   const sc = entryScope(S.entExp.kind, S.entExp.id), ks = [...document.querySelectorAll('.elG:checked')].map(x => x.value);
@@ -1001,6 +1001,40 @@ async function entryXLSX() {
     XLSX.utils.book_append_sheet(wb, ws, n);
   });
   return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+}
+/* PDF: o mesmo HTML exportado é desenhado num iframe escondido e convertido com html2pdf (A4 horizontal).
+   No PDF saem todas as tabelas seguidas (os filtros do HTML só funcionam no ficheiro HTML). */
+const H2P = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+async function htmlToPdf(html) {
+  if (!window.html2pdf) await loadScript(H2P);
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1120px;height:800px;border:0;visibility:hidden';
+  document.body.appendChild(f);
+  try {
+    await new Promise(ok => { f.onload = ok; f.srcdoc = html.replace(/<script[\s\S]*?<\/script>/gi, ''); });
+    const d = f.contentDocument;
+    d.querySelectorAll('.xbar,#xmsg').forEach(e => e.remove());
+    d.documentElement.style.background = d.body.style.background = '#fff';
+    d.querySelectorAll('.scroll').forEach(e => { e.style.overflow = 'visible'; });
+    // logótipos dos clubes (no HTML vão como fundo CSS) passam a imagens, que o conversor desenha sempre
+    d.querySelectorAll('span.clogo[class*="lg"]').forEach(e => { const m = (f.contentWindow.getComputedStyle(e).backgroundImage || '').match(/url\("?(.*?)"?\)$/); if (m) { const i = d.createElement('img'); i.className = 'clogo'; i.src = m[1]; e.replaceWith(i); } });
+    if (d.fonts && d.fonts.ready) await d.fonts.ready;
+    // largura real do conteúdo: a página PDF ajusta-se a ela (tabelas largas não ficam cortadas)
+    const w = Math.max(1120, d.documentElement.scrollWidth, d.body.scrollWidth); f.style.width = w + 'px';
+    await new Promise(r => setTimeout(r, 50));
+    return await window.html2pdf().set({
+      margin: [8, 8, 10, 8], image: { type: 'jpeg', quality: 0.85 },
+      html2canvas: { scale: 1.6, useCORS: true, backgroundColor: '#ffffff', windowWidth: w, width: w },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'h2', 'h3', '.exp-head'] }
+    }).from(d.body).outputPdf('blob');
+  } finally { f.remove(); }
+}
+async function saveAs(name, html, fmt) {
+  if (fmt !== 'pdf') return saveFile(name + '.html', html, 'text/html');
+  toast('A preparar o PDF…');
+  let blob; try { blob = await htmlToPdf(html); } catch (e) { toast('Não foi possível criar o PDF (' + (e.message || e) + ').'); return false; }
+  return saveFile(name + '.pdf', blob, 'application/pdf');
 }
 async function saveFile(name, data, mime) {
   if (STATIC) { downloadFile(name, data, mime); return true; }
@@ -1322,7 +1356,7 @@ async function onClick(e) {
     if (!document.querySelector('.elG:checked')) { toast('Escolha pelo menos uma lista.'); return; }
     if (a === 'elTxt') { copy(entryText()); return; }
     const sc = entryScope(S.entExp.kind, S.entExp.id), base = slug(sc.title) + '-entry-list';
-    if (a === 'elHtml') { if (await saveFile(base + '.html', entryHTML(), 'text/html')) closeDlg(); return; }
+    if (a === 'elHtml') { if (await saveAs(base, entryHTML(), t.dataset.f)) closeDlg(); return; }
     try { const buf = await entryXLSX(); if (await saveFile(base + '.xlsx', new Uint8Array(buf), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) closeDlg(); } catch (e) { toast('Não foi possível criar o Excel (' + (e.message || e) + ').'); }
   }
   else if (a === 'export') openExport(t.dataset.k || 'champ', id);
@@ -1330,8 +1364,8 @@ async function onClick(e) {
   else if (a === 'expTxt' || a === 'expHtml') {
     if (!document.querySelector('.expG:checked')) { toast('Escolha pelo menos uma classificação.'); return; }
     if (a === 'expTxt') { copy(exportText()); return; }
-    const sc = expScope(S.exp.kind, S.exp.id), name = slug(sc.title + (sc.kind === 'race' && sc.sub ? '-' + sc.sub : '')) + '.html', html = exportHTML();
-    if (STATIC) { downloadFile(name, html); closeDlg(); } else { try { await DOWN.save({ filename: name, data: html }); closeDlg(); } catch (_) { toast('Descarga cancelada.'); } }
+    const sc = expScope(S.exp.kind, S.exp.id), name = slug(sc.title + (sc.kind === 'race' && sc.sub ? '-' + sc.sub : ''));
+    if (await saveAs(name, exportHTML(), t.dataset.f)) closeDlg();
   }
 }
 document.addEventListener('input', e => { if (e.target.id === 'fleetQ') { S.fleetQ = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#fleetQ'); q.focus(); q.setSelectionRange(pos, pos); } });
