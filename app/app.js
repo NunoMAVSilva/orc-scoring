@@ -483,6 +483,57 @@ function entryRow(id, eid, rules, racedIds, day) {
   const del = !(eid ? canEditEv(eid) : S.canEdit) ? (S.canEdit ? '<td></td>' : '') : `<td>${eid ? (racedIds.has(id) ? '<span class="small muted" title="Tem resultados nesta prova">—</span>' : `<button class="x btn sm dang" data-a="entryDel" data-e="${esc(eid)}" data-id="${esc(id)}" aria-label="Retirar ${esc(b.name)}" title="Retirar da prova">×</button>`) : `<button class="btn sm dang" data-a="unenroll" data-id="${esc(id)}">Retirar</button>`}</td>`;
   return `<tr><td class="boat">${clubIcon(b.clubId)}<a href="#boat-${esc(id)}" style="color:inherit;text-decoration:none">${boatNameHTML(b)}</a> ${divChip(b, rules)}<span class="sub">${esc([b.sail, modelCase(b.type)].filter(Boolean).join(' · '))}</span><span class="sub">${(() => { const sk = skipperIn(id, eid), own = eid && sk !== b.skipperId; return `${esc(skipperName(sk) || 'sem skipper')}${own ? ' <span class="chip" title="Skipper só nesta prova">nesta prova</span>' : ''}${clubShort(b.clubId) ? ' · ' + esc(clubShort(b.clubId)) : ''}${canEditEv(eid) ? ` <button class="btn sm" data-a="entSkip" data-e="${esc(eid)}" data-id="${esc(id)}" title="Mudar o skipper nesta prova" style="padding:0 6px">✎</button>` : ''}`; })()}</span></td><td>${E.certAt(b, day, dbState()) ? '<span class="chip k-orc">ok</span>' : S.canEdit ? `<button class="btn sm dang" data-a="addCert" data-id="${esc(id)}">sem certificado</button>` : '<span class="chip">sem certificado</span>'}</td>${del}</tr>`;
 }
+/* ---------- verificação automática dos certificados dos inscritos (base ORC da app) ----------
+   Para cada barco inscrito numa prova compara o certificado em uso com a base ORC:
+   certificado próprio mais recente, certificado (ou origem da cópia) já não ativo, origem com certificado
+   mais recente, valores diferentes da ORC e certificados de anos anteriores. "Marcar como verificado" cala os
+   avisos desse certificado até aparecer na ORC um certificado emitido depois dessa data. */
+function certIssues(id, day) {
+  const b = S.boats[id], rows = (S.catalog && S.catalog.rows) || [];
+  if (!b || !rows.length) return [];
+  const year = day.slice(0, 4), out = [], byRef = ref => ref && rows.find(r => r[10] === ref);
+  const m = certMatches(b.name, b.sail, b.type);
+  if (b.classRef) { // monotipia: rating da classe; só interessa saber se tem certificado ORC próprio registado (Entry List)
+    const has = (b.certs || []).some(x => (x.kind || 'orc') === 'orc' && (x.from || '') <= day);
+    const own = m.own.filter(r => String(r[5]).slice(0, 4) === year && String(r[5]) <= day);
+    if (!has && own.length) out.push({ lvl: 'info', msg: `tem certificado ORC ${year} próprio (${own[0][10]}, ${dPT(own[0][5])}) não registado: na Entry List aparece como Atribuído`, ref: own[0][10], k: 'orc', issued: own[0][5] });
+    return out;
+  }
+  const c = E.certAt(b, day, dbState());
+  if (!c) return [{ lvl: 'warn', msg: 'sem certificado em vigor nesta data' }];
+  const kind = c.kind || 'orc', src = byRef(c.ref);
+  const srcYear = (String(c.src || '').match(/\b(?:19|20)\d{2}\b/g) || []).pop();
+  const cDate = String((src && src[5]) || (c.year ? c.year + '-01-01' : srcYear ? srcYear + '-01-01' : c.from) || '');
+  const ownNew = m.own.filter(r => r[10] !== c.ref && String(r[5]) > (kind === 'orc' ? cDate : '0000'));
+  if (ownNew.length) { const r = ownNew[0]; out.push({ lvl: 'warn', msg: `${kind === 'orc' ? 'há certificado ORC próprio mais recente' : 'tem certificado ORC próprio'}: ${r[0]} ${r[1]} ${r[3]} de ${dPT(r[5])} (ToT ${fmt4(r[7])} / ${fmt4(r[8])})`, ref: r[10], k: 'orc', issued: r[5] }); }
+  if (c.ref && !src) out.push({ lvl: 'warn', msg: kind === 'orc' ? `o certificado em uso (${c.ref}) já não está ativo na ORC: expirou ou foi substituído` : `o certificado de origem da cópia (${c.ref}) já não está ativo na ORC` });
+  if (src) {
+    const newer = rows.filter(r => r[10] !== src[10] && norm(r[0]) === norm(src[0]) && norm(r[1]) === norm(src[1]) && String(r[5]) > String(src[5])).sort((x, y) => String(y[5]).localeCompare(String(x[5])));
+    if (newer.length) { const r = newer[0]; out.push({ lvl: 'warn', msg: `${kind === 'orc' ? 'há certificado mais recente' : 'a origem (' + src[0] + ') tem certificado mais recente'}: ${dPT(r[5])} (ToT ${fmt4(r[7])} / ${fmt4(r[8])})`, ref: r[10], k: kind === 'orc' ? 'orc' : 'copiado', issued: r[5] }); }
+    if (Math.abs((c.ToT_CL || 0) - src[7]) > 0.00015 || Math.abs((c.ToT_WL || 0) - src[8]) > 0.00015) out.push({ lvl: 'warn', msg: `valores diferentes da ORC: app ${fmt4(c.ToT_CL)} / ${fmt4(c.ToT_WL)} · ORC ${fmt4(src[7])} / ${fmt4(src[8])}`, ref: src[10], k: kind === 'orc' ? 'orc' : 'copiado', issued: src[5] });
+  }
+  const cYear = cDate.slice(0, 4);
+  if (cYear && cYear < year && !ownNew.length) {
+    const mod = m.model.filter(r => String(r[5]).slice(0, 4) === year).map(r => r[7]).sort();
+    out.push({ lvl: 'info', msg: `certificado de ${cYear}${kind === 'orc' ? '' : ' (atribuído)'}` + (mod.length ? ` · há ${mod.length} certificado(s) ${year} do modelo na ORC (ToT ${fmt4(mod[0])}–${fmt4(mod[mod.length - 1])})` : ' · sem certificados do modelo este ano na base ORC') });
+  }
+  // verificado à mão: só volta a avisar se aparecer na ORC um certificado emitido depois da verificação
+  if (c.verified) return out.filter(x => x.issued && String(x.issued) > c.verified.slice(0, 10));
+  return out;
+}
+function certCheckCard(eid) {
+  const ev = S.events[eid]; if (!ev || !S.canEdit || ev.locked) return '';
+  if (!S.catalog) { loadCatalog().then(() => render()); return '<div class="card small muted">🔎 A verificar os certificados com a base ORC…</div>'; }
+  const day = ev.dateFrom || today(), ids = (ev.entries || []).filter(b => S.boats[b]).sort((a, b) => S.boats[a].name.localeCompare(S.boats[b].name));
+  const items = ids.map(id => [id, certIssues(id, day)]).filter(([, l]) => l.length);
+  const nWarn = items.filter(([, l]) => l.some(x => x.lvl === 'warn')).length;
+  const built = S.catalog.built || '', old = built && (Date.now() - new Date(built + 'T12:00:00Z')) / 864e5 > 30;
+  const row = ([id, l]) => `<div class="item" style="align-items:flex-start"><div class="grow"><div class="title">${boatNameHTML(S.boats[id])}</div>${l.map(x => `<div class="small" style="margin-top:2px">${x.lvl === 'warn' ? '⚠️' : 'ℹ️'} ${esc(x.msg)}${x.ref && x.k ? ` <button class="btn sm" data-a="catUse" data-b="${esc(id)}" data-ref="${esc(x.ref)}" data-k="${x.k}">Usar este</button>` : ''}</div>`).join('')}</div>
+    <div class="row" style="flex-direction:column;gap:4px"><button class="btn sm" data-a="addCert" data-id="${esc(id)}">Certificados</button>${E.certAt(S.boats[id], day, dbState()) && !S.boats[id].classRef ? `<button class="btn sm" data-a="certOk" data-b="${esc(id)}" data-d="${esc(day)}" title="Confirmo que este certificado está correto">Verificado</button>` : ''}</div></div>`;
+  return `<div class="card"><div class="row spread"><h3>🔎 Verificação de certificados</h3><span class="small muted">base ORC de ${built ? dPT(built) : '—'}</span></div>
+    ${old ? '<div class="warn small">A base ORC da app tem mais de 30 dias: peça para a atualizar antes de confiar nesta verificação.</div>' : ''}
+    ${items.length ? `<div class="small muted">${nWarn ? `${nWarn} barco(s) com avisos` : 'Sem avisos'}${items.length > nWarn ? ` · ${items.length - nWarn} com informação` : ''}. "Verificado" cala os avisos desse certificado até haver na ORC um certificado mais recente.</div><div class="list">${items.map(row).join('')}</div>` : `<div class="small">✅ ${ids.length} inscritos: todos os certificados estão de acordo com a base ORC.</div>`}</div>`;
+}
 function viewFleetEntries(head) {
   if (!S.ctx) return `<section><h1>Frota</h1></section>${head}<div class="empty">Escolha ou crie um campeonato no topo.</div>`;
   const cid = ctxId(), c = S.champs[cid], evs = champEvents(cid), rules = c;
@@ -512,6 +563,7 @@ function viewFleetEntries(head) {
   const noCert = STATIC ? 0 : missing.length;
   return `<section><h1>${STATIC ? 'Inscritos' : 'Frota'}</h1><div class="muted">${esc(c.name)}${ev && !single ? ' · ' + esc(ev.name) : ''} · ${ids.length} inscritos${noCert ? ` · <span style="color:var(--flag-r)">${noCert} sem certificado</span>` : ''}</div></section>
     ${head}${evTabs}${ids.length ? `<div class="row"><button class="btn sm" data-a="entryList" ${eid ? `data-e="${esc(eid)}"` : `data-c="${esc(cid)}"`}>📋 Exportar Entry List${ev && !single ? ' · ' + esc(ev.name) : ''}</button></div>` : ''}${noCert ? `<div class="warn row spread" style="align-items:center"><b>⚠ ${noCert} barco${noCert > 1 ? 's' : ''} sem certificado</b><div class="row">${S.fleetNoCert ? '<button class="btn sm" data-a="noCertFilter">Mostrar todos</button>' : '<button class="btn sm" data-a="noCertFilter">Ver só esses</button>'}${S.canEdit ? `<button class="btn sm pri" data-a="certQueue" data-ids="${esc(missing.join(','))}">Resolver um a um</button>` : ''}</div></div>` : ''}${actions}
+    ${eid ? certCheckCard(eid) : ''}
     <input id="fleetQ" value="${esc(S.fleetQ || '')}" placeholder="Procurar inscrito" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface)">
     ${shown.length ? `<div class="scroll"><table><thead><tr><th>Barco · skipper · clube</th><th>Cert.</th>${S.canEdit ? '<th></th>' : ''}</tr></thead><tbody>${shown.map(id => entryRow(id, eid, rules, racedIds, day)).join('')}</tbody></table></div>`
       : `<div class="empty">${ids.length ? 'Nenhum inscrito corresponde à pesquisa.' : !single && !eid ? 'Ainda sem inscritos.' : 'Ainda sem inscritos. Importe a lista, escolha da base de dados ou crie um barco novo.'}</div>`}`;
@@ -1220,6 +1272,12 @@ async function onClick(e) {
   else if (a === 'certDel') {
     if (!confirmOnce('apagar?')) return;
     const b = clone(S.boats[t.dataset.b]); b.certs.splice(+t.dataset.i, 1); await save('boats', t.dataset.b, b);
+  }
+  else if (a === 'certOk') {
+    const b = clone(S.boats[t.dataset.b]), c = E.certAt(b, t.dataset.d, dbState()); if (!c) return;
+    const i = (b.certs || []).findIndex(x => JSON.stringify(x) === JSON.stringify(c)); if (i < 0) return;
+    b.certs[i].verified = today();
+    if (await save('boats', t.dataset.b, b)) { toast('Certificado marcado como verificado.'); render(); }
   }
   else if (a === 'catUse') {
     const r = S.catalog.rows.find(x => x[10] === t.dataset.ref); if (!r) return;
