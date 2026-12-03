@@ -11,12 +11,14 @@
       "src": "Voetsak AUS 2025"
     },
     {
-      "CDL": 10.423,
+      "CDL": 10.384,
+      "GPH": 614.5,
       "ToD_CL": 592.6,
       "ToT_CL": 1.0125,
       "ToT_WL": 0.8832,
       "from": "2026-06-22",
       "kind": "copiado",
+      "ref": "03020004TN2",
       "src": "Voetsak AUS 2026"
     }
   ],

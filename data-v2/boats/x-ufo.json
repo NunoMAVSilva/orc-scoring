@@ -9,6 +9,17 @@
       "from": "2025-01-01",
       "kind": "copiado",
       "src": "Chance SUI 2019"
+    },
+    {
+      "CDL": 6.756,
+      "GPH": 669.2,
+      "ToD_CL": 652.7,
+      "ToT_CL": 0.9193,
+      "ToT_WL": 0.8056,
+      "from": "2026-12-03",
+      "kind": "copiado",
+      "ref": "04330004IQ3",
+      "src": "copiado de CRAZY GIRLS FRA-29526 FRA 2026 Club (HELIUM 765) · atualizado a 03/12/2026 (substitui Chance SUI 2019)"
     }
   ],
   "clubId": "gcnfaro",
