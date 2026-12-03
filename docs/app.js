@@ -1171,6 +1171,9 @@ async function onClick(e) {
     }
     const pick = (document.querySelector('input[name=certPick]:checked') || {}).value || 'none';
     const b = id ? clone(S.boats[id]) : { certs: [] };
+    const newDiv = v('bDiv'), oldDiv = b.div || '';
+    // mudança de divisão num barco já existente: guarda o histórico para não alterar campeonatos anteriores
+    if (id && newDiv !== oldDiv) b.divHist = (b.divHist && b.divHist.length ? b.divHist : [{ from: '0000-01-01', div: oldDiv }]).concat([{ from: today(), div: newDiv }]);
     Object.assign(b, { sponsor: v('bSponsor').replace(/\s+/g, ' '), name: boatCase(v('bName')), sail: v('bSail'), type: modelCase(v('bType')), clubId: v('bClub'), skipperId, aka: v('bAka') ? v('bAka').split(',').map(s => s.trim().toUpperCase()).filter(Boolean) : [], div: v('bDiv'), note: $('#bNote').value.trim() });
     if (v('bCls')) b.classRef = v('bCls'); else delete b.classRef;
     if (pick !== 'none' && !b.classRef) {
