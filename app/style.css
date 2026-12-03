@@ -141,3 +141,5 @@ img.clogo { background: #fff; }
 .tabs.rtabs { gap: 0; border: 1px solid var(--line); border-radius: 10px; padding: 3px; background: var(--surface); margin: 4px 0 2px; }
 .tabs.rtabs button { flex: 1; border: 0; border-radius: 8px; padding: 8px 10px; font-size: .95rem; background: transparent; }
 .tabs.rtabs button.on { background: var(--ink); color: var(--bg); }
+/* patrocinador a seguir ao nome do barco */
+.spons { font-weight: 500; color: var(--muted); }

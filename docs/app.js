@@ -145,6 +145,10 @@ function modelCase(t) {
     return w.split('-').map(x => x ? x[0].toLocaleUpperCase('pt-PT') + x.slice(1).toLocaleLowerCase('pt-PT') : x).join('-');
   }).join(' ');
 }
+// patrocinador: aparece a seguir ao nome ("NOME | Patrocinador") sem alterar o nome do barco (pesquisa de certificados usa só o nome)
+const boatLabel = b => !b ? '' : b.name + (b.sponsor ? ' | ' + b.sponsor : '');
+const boatLabelId = (id, fb) => S.boats[id] ? boatLabel(S.boats[id]) : (fb || id);
+const boatNameHTML = (b, fb) => esc(b && b.name ? b.name : fb || '') + (b && b.sponsor ? `<span class="spons"> | ${esc(b.sponsor)}</span>` : '');
 const boatCase = n => String(n || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-PT');
 function boatSub(b) { return [b.sail, modelCase(b.type), clubShort(b.clubId)].filter(Boolean).join(' · '); }
 function divChip(b, rules) { const d = divOf(b, rules); return `<span class="chip div-${esc(d)}">${d === 'OPEN' ? 'Open' : esc(d)}</span>`; }
@@ -282,9 +286,9 @@ function raceTable(race, rules, rows, pending, opts) {
   const tr = rows.map(x => {
     const b = Object.assign({ _id: x.boatId }, S.boats[x.boatId] || {});
     const boatSub = bb => [bb.sail, modelCase(bb.type), clubShort(bb.clubId)].filter(Boolean).join(' · ') + sk(bb);
-    if (x.pending) return `<tr><td class="pos">·</td><td class="boat">${clubIcon(b.clubId)}${esc(x.name)} ${divChip(b, rules)}<span class="sub">${esc(boatSub(b))}</span></td><td class="n">${esc(x.code || x.finish || '')}</td><td class="n muted" colspan="5">por calcular (falta a ${pendingWhat})</td></tr>`;
-    if (x.code) return `<tr><td class="pos">—</td><td class="boat">${clubIcon(b.clubId)}${esc(x.name)} ${divChip(b, rules)}<span class="sub">${esc(x.note || boatSub(b))}</span></td><td class="code" colspan="5">${esc(x.code)}${x.finish ? ' · ' + esc(x.finish) : ''}</td><td class="n">${ptsF(x.pts)}</td></tr>`;
-    return `<tr class="podium-${x.pos}"><td class="pos">${x.pos}</td><td class="boat">${clubIcon(b.clubId)}${esc(x.name)} ${divChip(b, rules)}<span class="sub">${esc(boatSub(b))}</span></td>
+    if (x.pending) return `<tr><td class="pos">·</td><td class="boat">${clubIcon(b.clubId)}${boatNameHTML(b, x.name)} ${divChip(b, rules)}<span class="sub">${esc(boatSub(b))}</span></td><td class="n">${esc(x.code || x.finish || '')}</td><td class="n muted" colspan="5">por calcular (falta a ${pendingWhat})</td></tr>`;
+    if (x.code) return `<tr><td class="pos">—</td><td class="boat">${clubIcon(b.clubId)}${boatNameHTML(b, x.name)} ${divChip(b, rules)}<span class="sub">${esc(x.note || boatSub(b))}</span></td><td class="code" colspan="5">${esc(x.code)}${x.finish ? ' · ' + esc(x.finish) : ''}</td><td class="n">${ptsF(x.pts)}</td></tr>`;
+    return `<tr class="podium-${x.pos}"><td class="pos">${x.pos}</td><td class="boat">${clubIcon(b.clubId)}${boatNameHTML(b, x.name)} ${divChip(b, rules)}<span class="sub">${esc(boatSub(b))}</span></td>
       <td class="n">${esc(x.finish)}</td><td class="n">${E.hms2(x.elapsed)}</td><td class="n" title="${esc(x.certSrc)}">${isToD ? fmt1(x.rating) : fmt4(x.rating)}</td><td class="n">${E.hms2(x.corrected)}</td><td class="n">${x.delta ? '+' + E.hms(x.delta) : '—'}</td><td class="n">${ptsF(x.pts)}</td></tr>`;
   }).join('');
   return `<table><thead><tr><th>#</th><th>Barco</th><th class="n">Chegada</th><th class="n">Decorrido</th><th class="n">${isToD ? 'ToD' : 'ToT'}</th><th class="n">Corrigido</th><th class="n">Delta</th><th class="n">Pts</th></tr></thead><tbody>${tr || '<tr><td colspan="8" class="empty">Sem chegadas.</td></tr>'}</tbody></table>`;
@@ -296,7 +300,7 @@ function standingsTable(st, races, rules, opts) {
   const rows = st.table.map(r => {
     const b = S.boats[r.boatId] || {};
     const cells = r.cells.map(c => `<td class="n ${c.disc ? 'disc' : ''} ${c.code && !c.disc ? 'code' : ''}"><span>${c.code ? esc(c.code) + ' ' : ''}${ptsF(c.pts)}</span></td>`).join('');
-    return `<tr class="podium-${r.rank}"><td class="pos sticky">${r.rank}</td><td class="boat">${clubIcon(b.clubId)}<a href="#boat-${esc(r.boatId)}" style="color:inherit;text-decoration:none">${esc(r.name)}</a> ${divChip(b, rules)}<span class="sub">${esc(boatSub(b))}</span>${opts.skipper !== false && skipperForRaces(r.boatId, races) ? `<span class="sub">Skipper: ${esc(skipperName(skipperForRaces(r.boatId, races)))}</span>` : ''}</td><td class="n net">${ptsF(r.net)}</td><td class="n muted">${ptsF(r.total)}</td>${cells}</tr>`;
+    return `<tr class="podium-${r.rank}"><td class="pos sticky">${r.rank}</td><td class="boat">${clubIcon(b.clubId)}<a href="#boat-${esc(r.boatId)}" style="color:inherit;text-decoration:none">${boatNameHTML(b, r.name)}</a> ${divChip(b, rules)}<span class="sub">${esc(boatSub(b))}</span>${opts.skipper !== false && skipperForRaces(r.boatId, races) ? `<span class="sub">Skipper: ${esc(skipperName(skipperForRaces(r.boatId, races)))}</span>` : ''}</td><td class="n net">${ptsF(r.net)}</td><td class="n muted">${ptsF(r.total)}</td>${cells}</tr>`;
   }).join('');
   return `<div class="scroll"><table><thead><tr><th class="sticky">#</th><th>Barco</th><th class="n">Líq.</th><th class="n">Total</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -462,7 +466,7 @@ function viewFleet() {
   const items = list.map(([id, b]) => {
     const cl = E.ratingAt(b, d, 'ToT_CL', dbState()), wl = E.ratingAt(b, d, 'ToT_WL', dbState());
     const k = cl ? cl.cert.kind || 'orc' : null;
-    return `<a class="item" href="#boat-${esc(id)}"><div class="grow"><div class="title">${esc(b.name)}</div><div class="meta">${esc(boatSub(b))}${b.skipperId ? ' · ' + esc(skipperName(b.skipperId)) : ''}${champMode ? ' · ' + evCount(id) + ' prova(s)' : ''}</div>
+    return `<a class="item" href="#boat-${esc(id)}"><div class="grow"><div class="title">${boatNameHTML(b)}</div><div class="meta">${esc(boatSub(b))}${b.skipperId ? ' · ' + esc(skipperName(b.skipperId)) : ''}${champMode ? ' · ' + evCount(id) + ' prova(s)' : ''}</div>
       <div class="meta num">ToT costeiro ${fmt4(cl && cl.value)} · barl./sotav. ${fmt4(wl && wl.value)}</div></div>${k ? `<span class="chip k-${esc(k)}">${esc(k)}</span>` : '<span class="chip">sem rating</span>'}${S.canEdit && cid ? (champMode ? `<button class="btn sm dang" data-a="unenroll" data-id="${esc(id)}">Retirar</button>` : enrollBtn(id, evCount(id))) : ''}</a>`;
   }).join('');
   const intro = champMode
@@ -477,7 +481,7 @@ function viewFleet() {
 function entryRow(id, eid, rules, racedIds, day) {
   const b = S.boats[id];
   const del = !(eid ? canEditEv(eid) : S.canEdit) ? (S.canEdit ? '<td></td>' : '') : `<td>${eid ? (racedIds.has(id) ? '<span class="small muted" title="Tem resultados nesta prova">—</span>' : `<button class="x btn sm dang" data-a="entryDel" data-e="${esc(eid)}" data-id="${esc(id)}" aria-label="Retirar ${esc(b.name)}" title="Retirar da prova">×</button>`) : `<button class="btn sm dang" data-a="unenroll" data-id="${esc(id)}">Retirar</button>`}</td>`;
-  return `<tr><td class="boat">${clubIcon(b.clubId)}<a href="#boat-${esc(id)}" style="color:inherit;text-decoration:none">${esc(b.name)}</a> ${divChip(b, rules)}<span class="sub">${esc([b.sail, modelCase(b.type)].filter(Boolean).join(' · '))}</span><span class="sub">${(() => { const sk = skipperIn(id, eid), own = eid && sk !== b.skipperId; return `${esc(skipperName(sk) || 'sem skipper')}${own ? ' <span class="chip" title="Skipper só nesta prova">nesta prova</span>' : ''}${clubShort(b.clubId) ? ' · ' + esc(clubShort(b.clubId)) : ''}${canEditEv(eid) ? ` <button class="btn sm" data-a="entSkip" data-e="${esc(eid)}" data-id="${esc(id)}" title="Mudar o skipper nesta prova" style="padding:0 6px">✎</button>` : ''}`; })()}</span></td><td>${E.certAt(b, day, dbState()) ? '<span class="chip k-orc">ok</span>' : S.canEdit ? `<button class="btn sm dang" data-a="addCert" data-id="${esc(id)}">sem certificado</button>` : '<span class="chip">sem certificado</span>'}</td>${del}</tr>`;
+  return `<tr><td class="boat">${clubIcon(b.clubId)}<a href="#boat-${esc(id)}" style="color:inherit;text-decoration:none">${boatNameHTML(b)}</a> ${divChip(b, rules)}<span class="sub">${esc([b.sail, modelCase(b.type)].filter(Boolean).join(' · '))}</span><span class="sub">${(() => { const sk = skipperIn(id, eid), own = eid && sk !== b.skipperId; return `${esc(skipperName(sk) || 'sem skipper')}${own ? ' <span class="chip" title="Skipper só nesta prova">nesta prova</span>' : ''}${clubShort(b.clubId) ? ' · ' + esc(clubShort(b.clubId)) : ''}${canEditEv(eid) ? ` <button class="btn sm" data-a="entSkip" data-e="${esc(eid)}" data-id="${esc(id)}" title="Mudar o skipper nesta prova" style="padding:0 6px">✎</button>` : ''}`; })()}</span></td><td>${E.certAt(b, day, dbState()) ? '<span class="chip k-orc">ok</span>' : S.canEdit ? `<button class="btn sm dang" data-a="addCert" data-id="${esc(id)}">sem certificado</button>` : '<span class="chip">sem certificado</span>'}</td>${del}</tr>`;
 }
 function viewFleetEntries(head) {
   if (!S.ctx) return `<section><h1>Frota</h1></section>${head}<div class="empty">Escolha ou crie um campeonato no topo.</div>`;
@@ -519,7 +523,7 @@ function viewBoat(id) {
   const evs = Object.entries(S.events).filter(([, e]) => (e.entries || []).includes(id)).sort((x, y) => (y[1].dateFrom || '').localeCompare(x[1].dateFrom || ''));
   const sk = S.skippers[b.skipperId];
   const crow = ({ c, i }) => `<tr><td>${dPT(c.from)}</td><td><span class="chip k-${esc(c.kind || 'orc')}">${esc(c.kind || 'orc')}</span></td><td class="n">${fmt4(c.ToT_CL)}</td><td class="n">${fmt4(c.ToT_WL)}</td><td class="n">${fmt1(E.certValue(c, 'ToD_CL'))}</td><td class="n">${c.GPH ? fmt1(c.GPH) : '—'}</td><td class="n">${c.CDL ? Number(c.CDL).toFixed(3) : '—'}</td><td class="small" style="white-space:normal;min-width:160px">${esc(c.src || '')}</td>${S.canEdit && !b.classRef ? `<td><button class="x btn sm dang" data-a="certDel" data-b="${esc(id)}" data-i="${i}" aria-label="Apagar certificado">×</button></td>` : ''}</tr>`;
-  return `<section><div class="small muted"><a href="#frota">Frota</a></div><div class="row spread"><h1>${esc(b.name)} ${divChip(b)}</h1>${S.canEdit ? `<button class="btn sm" data-a="editBoat" data-id="${esc(id)}">Editar</button>` : ''}</div>
+  return `<section><div class="small muted"><a href="#frota">Frota</a></div><div class="row spread"><h1>${boatNameHTML(b)} ${divChip(b)}</h1>${S.canEdit ? `<button class="btn sm" data-a="editBoat" data-id="${esc(id)}">Editar</button>` : ''}</div>
     <div class="muted">${esc([b.sail, b.type].filter(Boolean).join(' · '))}</div>${(b.aka || []).length ? `<div class="small muted">Também conhecido por: ${esc(b.aka.join(', '))}</div>` : ''}${b.note ? `<div class="info">${esc(b.note)}</div>` : ''}</section>
     <div class="kpis"><div class="kpi"><b>${esc(sk ? sk.name : '—')}</b><span>skipper${sk && sk.license ? ' · lic. ' + esc(sk.license) : ''}</span></div><div class="kpi"><b>${esc(clubShort(b.clubId) || '—')}</b><span>clube do barco</span></div></div>
     <div class="card"><div class="row spread"><h3>Certificados${b.classRef ? ' da classe ' + esc((S.classes[b.classRef] || {}).name) : ''}</h3>${S.canEdit && !b.classRef ? `<button class="btn sm pri" data-a="addCert" data-id="${esc(id)}">+ Certificado</button>` : ''}</div>
@@ -610,7 +614,7 @@ function findSkipper(name) { const n = norm(name); return n ? (Object.entries(S.
 function openBoatForm(id, enterEvent) {
   const b = id ? S.boats[id] : { name: '', certs: [], clubId: '', skipperId: '' };
   const isNew = !id, needCert = isNew || (!b.classRef && !(b.certs || []).length);
-  dialog(id ? 'Editar barco' : 'Novo barco', `<div class="grid-f">${field('bName', 'Nome', b.name)}${field('bSail', 'Número de vela', b.sail, 'placeholder="ex.: POR 1234"')}${field('bType', 'Tipo / modelo', b.type, 'placeholder="ex.: First 31.7"')}
+  dialog(id ? 'Editar barco' : 'Novo barco', `<div class="grid-f">${field('bName', 'Nome', b.name)}${field('bSponsor', 'Patrocinador (opcional)', b.sponsor || '', 'placeholder="aparece como NOME | Patrocinador"')}${field('bSail', 'Número de vela', b.sail, 'placeholder="ex.: POR 1234"')}${field('bType', 'Tipo / modelo', b.type, 'placeholder="ex.: First 31.7"')}
     ${sel('bClub', 'Clube do barco', b.clubId, clubOpts())}
     ${field('bSkipName', 'Skipper habitual — vale em todos os eventos', skipperName(b.skipperId), 'list="skList" autocomplete="off"')}<datalist id="skList">${Object.values(S.skippers).sort((x, y) => x.name.localeCompare(y.name)).map(x => `<option value="${esc(x.name)}">${esc(clubShort(x.clubId))}</option>`).join('')}</datalist></div>
     <div class="small muted" id="skHint"></div>${id ? '<div class="small muted">Para mudar o skipper só numa prova, use ✎ em Frota → Inscritos.</div>' : ''}
@@ -751,7 +755,7 @@ async function readSheet(raceId) {
   try {
     const blob = await fetch('/_blob/' + pid).then(r => r.blob());
     const ids = ev.entries || [];
-    const fleet = ids.filter(id => S.boats[id]).map(id => { const b = S.boats[id]; return `${id} | ${b.name} | ${(b.aka || []).join('/')} | ${b.sail || ''} | ${b.type || ''} | ${skipperName(skipperIn(id, race.event))}`; }).join('\n');
+    const fleet = ids.filter(id => S.boats[id]).map(id => { const b = S.boats[id]; return `${id} | ${b.name} | ${(b.aka || []).concat(b.sponsor ? [b.sponsor] : []).join('/')} | ${b.sail || ''} | ${b.type || ''} | ${skipperName(skipperIn(id, race.event))}`; }).join('\n');
     const prompt = `És secretário de regata. Lê a folha de chegadas manuscrita da fotografia (regata "${raceTitle(race)}", largada ${race.start || 'desconhecida: lê-a da folha'}).
 Devolve APENAS JSON com esta forma: {"start":"hh:mm:ss ou null","distance":"distância do percurso em milhas náuticas se estiver escrita na folha, senão null","finishes":[{"read":"nome como está escrito","boatId":"id da lista ou null","finish":"hh:mm:ss ou null","code":"FIN|DNF|DNS|RET|OCS|BFD|UFD|DSQ"}],"notes":"observações curtas em português"}
 Regras: ordem = ordem de chegada. Os nomes podem estar escritos meia linha acima ou abaixo da hora: emparelha pela ordem. Usa a hora de chegada, não o tempo de regata. Barcos na zona de "desclassificados"/siglas recebem a sigla (code) e finish null. Ignora listas de verificação ao lado. Se a hora tiver só minutos e segundos, completa com a hora da linha anterior. A folha pode identificar o barco pelo nome, número de vela ou skipper.
@@ -787,7 +791,7 @@ async function shrink(file) {
 function ctxName() { return S.champs[ctxId()].name; }
 function standingsText(st, races, title) {
   let t = title + '\n' + '#  Barco'.padEnd(22) + 'Líq  Tot  ' + races.map((r, i) => 'R' + (i + 1)).join(' ') + '\n';
-  st.table.forEach(r => { t += String(r.rank).padEnd(3) + r.name.padEnd(19) + ptsF(r.net).padStart(4) + ptsF(r.total).padStart(5) + '  ' + r.cells.map(c => (c.disc ? '(' : '') + (c.code ? c.code + ' ' : '') + ptsF(c.pts) + (c.disc ? ')' : '')).join(' ') + '\n'; });
+  st.table.forEach(r => { t += String(r.rank).padEnd(3) + boatLabelId(r.boatId, r.name).padEnd(19) + ptsF(r.net).padStart(4) + ptsF(r.total).padStart(5) + '  ' + r.cells.map(c => (c.disc ? '(' : '') + (c.code ? c.code + ' ' : '') + ptsF(c.pts) + (c.disc ? ')' : '')).join(' ') + '\n'; });
   return t;
 }
 function penaltyNote(st, rs, groupKey, rules) {
@@ -810,7 +814,7 @@ function expSeries(sc, k) {
 }
 function expRaceText(race, rules, k, label) {
   const { rows } = E.raceResults(race, dbState(), groupFilter(k, rules));
-  return `${raceTitle(race)} — ${label} — ${dPT(race.date)} (${E.SYSTEMS[race.system]})\n` + rows.map(x => x.pending ? `·  ${x.name}  por calcular` : x.code ? `-  ${x.name}  ${x.code}  ${ptsF(x.pts)} pts` : `${x.pos}. ${x.name}  ${E.hms2(x.elapsed)}  corr ${E.hms2(x.corrected)}  ${ptsF(x.pts)} pts`).join('\n');
+  return `${raceTitle(race)} — ${label} — ${dPT(race.date)} (${E.SYSTEMS[race.system]})\n` + rows.map(x => x.pending ? `·  ${boatLabelId(x.boatId, x.name)}  por calcular` : x.code ? `-  ${boatLabelId(x.boatId, x.name)}  ${x.code}  ${ptsF(x.pts)} pts` : `${x.pos}. ${boatLabelId(x.boatId, x.name)}  ${E.hms2(x.elapsed)}  corr ${E.hms2(x.corrected)}  ${ptsF(x.pts)} pts`).join('\n');
 }
 function openExport(kind, id) {
   const sc = expScope(kind, id), gs = groupsOf(sc.rules);
@@ -898,7 +902,7 @@ function entryRows(sc, k, opts) {
   const rows = sc.ids.filter(id => !f || f(S.boats[id], id)).map(id => {
     const b = S.boats[id], fz = sc.frozen && sc.frozen[id], src = fz ? { certs: fz } : b;
     const cert = E.certAt(src, sc.day, dbState());
-    return { id, sail: b.sail || '', name: boatCase(b.name), type: modelCase(b.type), skipper: skipperName(skipperIn(id, sc.eid)), club: clubShort(b.clubId), sub: subLabel(divOf(b, sc.rules)), cert: certLabel(cert, b, sc.day),
+    return { id, sail: b.sail || '', name: boatCase(b.name) + (b.sponsor ? ' | ' + b.sponsor : ''), type: modelCase(b.type), skipper: skipperName(skipperIn(id, sc.eid)), club: clubShort(b.clubId), sub: subLabel(divOf(b, sc.rules)), cert: certLabel(cert, b, sc.day),
       hcp: sys.map(s => { const r = E.ratingAt(src, sc.day, s, dbState()); return r ? (s.startsWith('ToT') ? fmt4(r.value) : fmt1(r.value)) : '—'; }) };
   });
   const by = opts.sort === 'sail' ? (x, y) => x.sail.localeCompare(y.sail, 'pt', { numeric: true }) || x.name.localeCompare(y.name) : opts.sort === 'sub' ? (x, y) => x.sub.localeCompare(y.sub) || x.name.localeCompare(y.name) : (x, y) => x.name.localeCompare(y.name, 'pt');
@@ -1167,7 +1171,7 @@ async function onClick(e) {
     }
     const pick = (document.querySelector('input[name=certPick]:checked') || {}).value || 'none';
     const b = id ? clone(S.boats[id]) : { certs: [] };
-    Object.assign(b, { name: boatCase(v('bName')), sail: v('bSail'), type: modelCase(v('bType')), clubId: v('bClub'), skipperId, aka: v('bAka') ? v('bAka').split(',').map(s => s.trim().toUpperCase()).filter(Boolean) : [], div: v('bDiv'), note: $('#bNote').value.trim() });
+    Object.assign(b, { sponsor: v('bSponsor').replace(/\s+/g, ' '), name: boatCase(v('bName')), sail: v('bSail'), type: modelCase(v('bType')), clubId: v('bClub'), skipperId, aka: v('bAka') ? v('bAka').split(',').map(s => s.trim().toUpperCase()).filter(Boolean) : [], div: v('bDiv'), note: $('#bNote').value.trim() });
     if (v('bCls')) b.classRef = v('bCls'); else delete b.classRef;
     if (pick !== 'none' && !b.classRef) {
       const [kind, ref] = [pick.slice(0, pick.indexOf(':')), pick.slice(pick.indexOf(':') + 1)];
