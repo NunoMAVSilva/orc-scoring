@@ -27,6 +27,10 @@ Estrutura: **Campeonato → Prova (evento, com inscritos) → Regatas**. Um camp
 - **Divisões** de um campeonato usam os certificados em vigor na data de fim do campeonato.
 - **Provas publicadas ficam fechadas:** "🔒 Fechar prova" (página da prova) congela os certificados usados por cada barco e bloqueia regatas, chegadas, fotos, inscrições e skippers. Os certificados antigos continuam registados nos barcos. "Reabrir prova" pede dupla confirmação e só deve ser usado para corrigir um erro.
 
+## Verificação automática de certificados
+
+Na Frota, com uma prova aberta escolhida, o cartão **🔎 Verificação de certificados** compara o certificado de cada inscrito com a base ORC da app: certificado próprio mais recente, certificado (ou origem da cópia) já não ativo, origem com certificado mais recente, valores diferentes da ORC e certificados de anos anteriores. "Usar este" aplica o certificado sugerido; "Verificado" cala os avisos desse certificado até aparecer na ORC um certificado emitido depois. A base ORC deve ser atualizada (ver abaixo) pelo menos uma vez por mês.
+
 ## Atualizar a base de certificados ORC (pesquisa na app)
 
 1. Descarregar, para uma pasta, `https://data.orc.org/public/WPub.dll?action=DownRMS&CountryId=<PAÍS>&ext=json` como `bulk-<PAÍS>.json` (um ficheiro por país; o ambiente "orc-scoring" tem acesso a data.orc.org).
