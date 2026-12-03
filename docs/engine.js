@@ -64,7 +64,10 @@
 
   // divisão: override manual > SB > CDL
   function divisionOf(boat, day, db, champ) {
-    if (boat.div) return boat.div;
+    // divisão fixada à mão; com histórico (divHist), vale a que estava em vigor na data (provas antigas não mudam)
+    let md = boat.div;
+    if (boat.divHist && boat.divHist.length) { const d = day || '9999'; let h = null; for (const x of boat.divHist) if ((x.from || '0000') <= d && (!h || (x.from || '') >= (h.from || ''))) h = x; md = h ? h.div : ''; }
+    if (md) return md;
     if (boat.sb) return 'SB';
     const c = certAt(boat, day || '9999', db, 'CDL');
     const cdl = c ? Number(c.CDL) : null;
