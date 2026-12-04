@@ -1022,10 +1022,13 @@ async function htmlToPdf(html) {
     // largura real do conteúdo: a página PDF ajusta-se a ela (tabelas largas não ficam cortadas)
     const w = Math.max(1120, d.documentElement.scrollWidth, d.body.scrollWidth); f.style.width = w + 'px';
     await new Promise(r => setTimeout(r, 50));
+    // folha com as proporções de A4 horizontal mas com a largura exata do conteúdo: o html2pdf calcula
+    // as quebras de página na mesma escala em que desenha (antes a última linha de cada página ficava esticada)
+    const mmW = w * 25.4 / 96 + 16;
     return await window.html2pdf().set({
       margin: [8, 8, 10, 8], image: { type: 'jpeg', quality: 0.85 },
-      html2canvas: { scale: 1.6, useCORS: true, backgroundColor: '#ffffff', windowWidth: w, width: w },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+      html2canvas: { scale: 1.6, useCORS: true, backgroundColor: '#ffffff' },
+      jsPDF: { unit: 'mm', format: [mmW, mmW * 210 / 297], orientation: 'landscape' },
       pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'h2', 'h3', '.exp-head'] }
     }).from(d.body).outputPdf('blob');
   } finally { f.remove(); }
