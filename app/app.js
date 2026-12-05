@@ -906,10 +906,22 @@ function exportHTML() {
     if (any) cols.push([c, sc.kind === 'race' ? raceTitle(r) : c]);
   });
   const usedG = gs.filter(g => secs.some(x => x.g === g.k));
-  const bar = (cols.length > 1 || usedG.length > 1) ? `<div class="xbar">${cols.length > 1 ? `<div class="tabs xc">${cols.map(([k, t]) => `<button type="button" data-c="${esc(k)}">${esc(t)}</button>`).join('')}</div>` : ''}${usedG.length > 1 ? `<div class="tabs xg">${usedG.map(g => `<button type="button" data-g="${esc(g.k)}">${esc(g.t)}</button>`).join('')}</div>` : ''}</div>` : '';
+  // filtros sem JavaScript (funcionam também na pré-visualização do iPhone, que não corre scripts):
+  // botões de opção escondidos + CSS :has(); sem suporte para :has() mostra tudo seguido
+  const cIdx = Object.fromEntries(cols.map(([k], n) => [k, n])), gIdx = Object.fromEntries(usedG.map((g, n) => [g.k, n]));
+  const useC = cols.length > 1, useG = usedG.length > 1;
+  const radios = (useC ? cols.map((c, n) => `<input type="radio" class="xr" name="xc" id="xc${n}"${n ? '' : ' checked'}>`).join('') : '') + (useG ? usedG.map((g, n) => `<input type="radio" class="xr" name="xg" id="xg${n}"${n ? '' : ' checked'}>`).join('') : '');
+  const bar = (useC || useG) ? `<div class="xbar">${useC ? `<div class="tabs xc">${cols.map(([k, t], n) => `<label for="xc${n}">${esc(t)}</label>`).join('')}</div>` : ''}${useG ? `<div class="tabs xg">${usedG.map((g, n) => `<label for="xg${n}">${esc(g.t)}</label>`).join('')}</div>` : ''}</div>` : '';
+  const sel = (ci, gi) => 'body' + (useC ? `:has(#xc${ci}:checked)` : '') + (useG ? `:has(#xg${gi}:checked)` : '');
+  const have = new Set(secs.map(x => cIdx[x.c] + '-' + gIdx[x.g]));
+  const filterCss = !(useC || useG) ? '' : `@supports selector(:has(a)){.xbar{display:block} .xb{display:none}
+${[...have].map(k => { const [ci, gi] = k.split('-'); return `${sel(ci, gi)} .xb.s${ci}-${gi}{display:block}`; }).join('\n')}
+${(useC ? cols : [[null]]).flatMap((c, ci) => (useG ? usedG : [null]).map((g, gi) => have.has(ci + '-' + gi) ? '' : `${sel(ci, gi)} #xmsg{display:block}`)).filter(Boolean).join('\n')}
+${useC ? cols.map((c, n) => `body:has(#xc${n}:checked) label[for=xc${n}]`).join(',') + '{background:var(--ink);color:var(--bg);border-color:var(--ink)}' : ''}
+${useG ? usedG.map((g, n) => `body:has(#xg${n}:checked) label[for=xg${n}]`).join(',') + '{background:var(--ink);color:var(--bg);border-color:var(--ink)}' : ''}}`;
   // logótipos dos clubes: cada imagem vai uma só vez (no CSS) em vez de em cada linha — ficheiro leve (abre no iPhone)
   const logos = [];
-  const body = secs.map(x => `<section class="xb" data-c="${esc(x.c)}" data-g="${esc(x.g)}">${x.html}</section>`).join('')
+  const body = secs.map(x => `<section class="xb s${cIdx[x.c]}-${gIdx[x.g]}">${x.html}</section>`).join('')
     .replace(/<img class="clogo( big)?" src="(data:[^"]+)" alt="" title="([^"]*)">/g, (m, big, src, t) => { let i = logos.indexOf(src); if (i < 0) i = logos.push(src) - 1; return `<span class="clogo${big || ''} lg${i}" title="${t}"></span>`; });
   const logoCss = logos.map((u, i) => `.lg${i}{background:#fff url("${u}") center/contain no-repeat}`).join('\n');
   const nd = sc.kind === 'race' ? 0 : expSeries(sc, 'GERAL').st.nDiscards, now = new Date();
@@ -917,18 +929,15 @@ function exportHTML() {
   const css = Array.from(document.styleSheets).map(x => { try { return Array.from(x.cssRules).map(r => r.cssText).join('\n'); } catch (_) { return ''; } }).join('\n');
   const when = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} às ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const info = sc.kind === 'race' ? '' : `<p>${scored.length} regata${scored.length === 1 ? '' : 's'}${sc.kind === 'champ' || champEvents((S.events[sc.id] || {}).champ).length <= 1 ? ' · ' + (nd ? nd + ' descarte' + (nd > 1 ? 's' : '') : 'sem descartes') : ' · soma sem descartes'}</p>`;
-  const js = `(function(){var d=document,h=d.documentElement;h.className+=' js';var C=d.querySelector('.xc button'),G=d.querySelector('.xg button');var s={c:C?C.getAttribute('data-c'):null,g:G?G.getAttribute('data-g'):null};
-function show(){var n=0;[].forEach.call(d.querySelectorAll('.xb'),function(e){var ok=(!s.c||e.getAttribute('data-c')===s.c)&&(!s.g||e.getAttribute('data-g')===s.g);e.classList.toggle('on',ok);if(ok)n++;});
-[].forEach.call(d.querySelectorAll('.xc button'),function(b){b.classList.toggle('on',b.getAttribute('data-c')===s.c);});[].forEach.call(d.querySelectorAll('.xg button'),function(b){b.classList.toggle('on',b.getAttribute('data-g')===s.g);});
-d.getElementById('xmsg').style.display=n?'none':'block';}
-d.addEventListener('click',function(e){var b=e.target.closest('.xbar button');if(!b)return;if(b.hasAttribute('data-c'))s.c=b.getAttribute('data-c');else s.g=b.getAttribute('data-g');show();});show();})();`;
   return `<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(sc.title)}</title><style>${css} body{padding:16px} .sticky{position:static} .exp-head{margin-bottom:12px} .exp-head .club{font-size:1.05rem;color:var(--muted);margin-top:2px} h2{margin-top:22px} footer{margin-top:24px;padding-top:10px;border-top:1px solid var(--line)}
-.xbar{display:none;position:sticky;top:0;z-index:5;background:var(--bg,#fff);padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:6px} .xbar .tabs{margin:4px 0} html.js .xbar{display:block} html.js .xb{display:none} html.js .xb.on{display:block} .xb h2{margin-top:14px} #xmsg{display:none}
-@media print{html.js .xb,.xb{display:block!important;break-inside:avoid-page} .xbar,#xmsg{display:none!important}}
-${logoCss}</style></head><body>
+.xbar{display:none;position:sticky;top:0;z-index:5;background:var(--bg,#fff);padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:6px} .xbar .tabs{margin:4px 0} .xb h2{margin-top:14px} #xmsg{display:none}
+.xr{position:absolute;opacity:0;pointer-events:none;width:0;height:0} .xbar label{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 12px;font-size:.88rem;font-weight:600;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none}
+${filterCss}
+@media print{.xb{display:block!important;break-inside:avoid-page} .xbar,#xmsg{display:none!important}}
+${logoCss}</style></head><body>${radios}
 <div class="exp-head"><h1>${esc(sc.title)}</h1>${sc.sub && sc.sub !== sc.title ? `<div class="club">${esc(sc.sub)}</div>` : ''}${club ? `<div class="club">${esc(club)}</div>` : ''}${info}</div>
 ${bar}${body || '<p>Sem resultados nas classificações escolhidas.</p>'}<p id="xmsg" class="muted">Sem barcos desta subclasse nesta classificação.</p>
-<footer class="small muted">Publicado a ${when}</footer><script>${js}</script></body></html>`;
+<footer class="small muted">Publicado a ${when}</footer></body></html>`;
 }
 /* ---------- Entry List (lista de inscritos) ---------- */
 // para publicação só há ORC (certificado oficial do próprio barco) ou Atribuído (copiado, derivado, manual, teste…).
@@ -1013,7 +1022,8 @@ async function htmlToPdf(html) {
   try {
     await new Promise(ok => { f.onload = ok; f.srcdoc = html.replace(/<script[\s\S]*?<\/script>/gi, ''); });
     const d = f.contentDocument;
-    d.querySelectorAll('.xbar,#xmsg').forEach(e => e.remove());
+    d.querySelectorAll('.xbar,#xmsg,.xr').forEach(e => e.remove());
+    const st = d.createElement('style'); st.textContent = '.xb{display:block!important}'; d.head.appendChild(st);
     d.documentElement.style.background = d.body.style.background = '#fff';
     d.querySelectorAll('.scroll').forEach(e => { e.style.overflow = 'visible'; });
     // logótipos dos clubes (no HTML vão como fundo CSS) passam a imagens, que o conversor desenha sempre
