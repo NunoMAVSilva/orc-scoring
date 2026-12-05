@@ -883,9 +883,11 @@ function expChoice() {
   const gs = groupsOf(sc.rules).filter(g => ks.includes(g.k));
   return { sc, gs, races: S.exp.kind === 'race' || ($('#expRaces') && $('#expRaces').checked) };
 }
+// com uma só regata (e os resultados da regata incluídos) o total repete a regata: não se exporta
+const expShowTotal = (sc, races) => sc.kind !== 'race' && !(races && sc.races.filter(E.isScored).length === 1);
 function exportText() {
   const { sc, gs, races } = expChoice(); const out = [];
-  if (sc.kind !== 'race') gs.forEach(g => { const { st, rs } = expSeries(sc, g.k); if (st.table.length) out.push(standingsText(st, rs, sc.title + ' — ' + g.t)); });
+  if (expShowTotal(sc, races)) gs.forEach(g => { const { st, rs } = expSeries(sc, g.k); if (st.table.length) out.push(standingsText(st, rs, sc.title + ' — ' + g.t)); });
   if (races) sc.races.filter(E.isScored).forEach(r => gs.forEach(g => out.push(expRaceText(r, sc.rules, g.k, g.t))));
   return out.join('\n\n');
 }
@@ -894,7 +896,7 @@ function exportText() {
 function exportHTML() {
   const { sc, gs, races } = expChoice(), rules = sc.rules, scored = sc.races.filter(E.isScored);
   const secs = [], cols = [];
-  if (sc.kind !== 'race') {
+  if (expShowTotal(sc, races)) {
     const ct = 'Classificação ' + (sc.kind === 'event' ? 'da prova' : 'geral');
     gs.forEach(g => { const { st, rs } = expSeries(sc, g.k); if (st.table.length) secs.push({ c: 'T', g: g.k, html: `<h2>${ct}</h2><h3>${esc(g.t)}</h3>${standingsTable(st, rs, rules, { skipper: true }).replace(/<a [^>]*>|<\/a>/g, '')}<p class="small muted">${penaltyNote(st, rs, g.k, rules)}</p>` }); });
     if (secs.length) cols.push(['T', sc.kind === 'event' ? 'Total da prova' : 'Total']);
