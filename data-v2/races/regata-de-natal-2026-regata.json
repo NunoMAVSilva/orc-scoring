@@ -2,9 +2,73 @@
   "date": "2026-12-05",
   "distance": null,
   "event": "regata-de-natal-2026",
-  "finishes": [],
+  "finishes": [
+    {
+      "boatId": "too-much",
+      "finish": "12:46:31"
+    },
+    {
+      "boatId": "tita",
+      "finish": "12:50:30"
+    },
+    {
+      "boatId": "troton",
+      "finish": "12:52:35"
+    },
+    {
+      "boatId": "choque",
+      "finish": "12:53:29"
+    },
+    {
+      "boatId": "impulsive",
+      "finish": "12:54:02"
+    },
+    {
+      "boatId": "paquito",
+      "finish": "12:55:07"
+    },
+    {
+      "boatId": "javali-sailing",
+      "finish": "13:02:20"
+    },
+    {
+      "boatId": "sambuca",
+      "finish": "13:30:44"
+    },
+    {
+      "boatId": "luna",
+      "finish": "13:38:03"
+    },
+    {
+      "boatId": "free-bird",
+      "finish": "13:38:24"
+    },
+    {
+      "boatId": "x-ufo",
+      "finish": "13:39:28"
+    },
+    {
+      "boatId": "pyxis",
+      "finish": "13:53:14"
+    },
+    {
+      "boatId": "navegantes",
+      "finish": "14:14:43"
+    },
+    {
+      "boatId": "corto-maltese",
+      "code": "DNS"
+    },
+    {
+      "boatId": "lpaz",
+      "code": "RET"
+    }
+  ],
   "name": "",
-  "start": "",
+  "photos": [
+    "438b3e3985c49320c58e171c848c55cd"
+  ],
+  "start": "10:50:00",
   "status": "provisoria",
   "system": "ToT_CL",
   "timeLimit": "",
